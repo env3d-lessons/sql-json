@@ -1,4 +1,4 @@
-[![Open in Alpine VS Code](https://img.shields.io/badge/Open%20in-Alpine%20VS%20Code-007ACC?logo=visualstudiocode)](https://env3d-lessons.github.io/vscode-v86/?repo=https://github.com/env3d-lessons/sql-json)
+[![Open in Alpine VS Code](https://img.shields.io/badge/Open%20in-Alpine%20VS%20Code-007ACC?logo=visualstudiocode)](https://env3d.github.io/vscode-v86/?repo=https://github.com/env3d-lessons/sql-json)
 
 # Skipping Data Modeling
 
