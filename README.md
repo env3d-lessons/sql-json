@@ -3,7 +3,7 @@
 # Skipping Data Modeling
 
 When working with SQLite, you don't always need to design complex relational
-schemas—sometimes, storing Python dictionaries as plain text can be a quick
+schemas.  Sometimes, storing Python dictionaries as plain text can be a quick
 and flexible alternative. By converting dictionaries to strings using
 `str()` or `json.dumps()`, developers can store structured data in a
 single `TEXT` column without needing multiple tables. This approach is useful
