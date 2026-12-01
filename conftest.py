@@ -1,18 +1,51 @@
-
 # Configure tests so that they can be automatically submitted to the 
 # LTI platform after execution.
 
 import os
+import re
 import json
+import subprocess
 import urllib.request
+from pathlib import Path
 import pytest
 
-def get_repo_description_and_url():
-    """Fetches repository metadata using the automatic GITHUB_TOKEN inside Codespaces."""
+
+def _resolve_repo_and_token():
     repo_slug = os.environ.get("GITHUB_REPOSITORY")  # e.g., 'username/repo-name'
     token = os.environ.get("GITHUB_TOKEN")
 
-    # Disable if missing basic GitHub Codespaces environment variables
+    # 1. Fallback: extract owner/repo from git remote origin relative to conftest.py
+    if not repo_slug:
+        repo_dir = str(Path(__file__).resolve().parent)
+        res = subprocess.run(
+            ["git", "-C", repo_dir, "config", "--get", "remote.origin.url"],
+            capture_output=True,
+            text=True,
+        )
+        if res.returncode == 0:
+            m = re.search(r"github\.com[:/]([^/]+/[^/.]+?)(?:\.git)?$", res.stdout.strip())
+            if m:
+                repo_slug = m.group(1)
+
+    # 2. Fallback: extract token from ~/.git-credentials
+    if not token:
+        cred_path = os.path.expanduser("~/.git-credentials")
+        if os.path.isfile(cred_path):
+            with open(cred_path, encoding="utf-8") as f:
+                for line in f:
+                    tm = re.match(r"https://[^:]+:([^@]+)@github\.com", line.strip())
+                    if tm:
+                        token = tm.group(1)
+                        break
+
+    return repo_slug, token
+
+
+def get_repo_description_and_url():
+    """Fetches repository metadata via Codespaces env vars or ~/.git-credentials."""
+    repo_slug, token = _resolve_repo_and_token()
+
+    # Disable if missing repository slug or GitHub token
     if not repo_slug or not token:
         return None, None
 
@@ -31,7 +64,7 @@ def get_repo_description_and_url():
     try:
         with urllib.request.urlopen(req, timeout=3) as response:
             data = json.loads(response.read().decode("utf-8"))
-            context_code = data.get("description", "").strip()
+            context_code = (data.get("description") or "").strip()
             
             # Disable if description is completely empty
             if not context_code:
@@ -85,7 +118,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
             data=data,
             headers={
                 "Content-Type": "application/json",
-                "User-Agent": "pytest-lti-bridge"  # <-- Added User-Agent header
+                "User-Agent": "pytest-lti-bridge"
             },
             method="POST"
         )
@@ -101,10 +134,9 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config):
     except urllib.error.HTTPError as e:
         error_body = e.read().decode("utf-8") if e.fp else ""
         terminalreporter.write_line(f"Status:     HTTP Error {e.code} - {e.reason}")
-        terminalreporter.write_line(f"Response:   {error_body}")  # <-- Fixed string interpolation
+        terminalreporter.write_line(f"Response:   {error_body}")
         terminalreporter.write_sep("=", "Grade Submission Failed", red=True)
 
     except Exception as e:
         terminalreporter.write_line(f"Status:     Network/Script Error ({e})")
         terminalreporter.write_sep("=", "Grade Submission Failed", red=True)
-
